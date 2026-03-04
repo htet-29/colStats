@@ -1,0 +1,7 @@
+goos: linux
+goarch: amd64
+pkg: github.com/htet-29/colStats
+cpu: 12th Gen Intel(R) Core(TM) i7-1255U
+BenchmarkRun-12    	      10	 261492690 ns/op	214832154 B/op	 2524037 allocs/op
+PASS
+ok  	github.com/htet-29/colStats	2.621s

@@ -11,7 +11,7 @@ go test -bench . -benchtime=10x -run ^$ -cpuprofile cpu00.pprof
 ```
 
 ```
-go tool pprof -http:=8080 cpu00.pprof
+go tool pprof -http=:8080 cpu00.pprof
 ```
 
 ## benchmark memo
@@ -28,4 +28,10 @@ go test -bench . -benchtime=10x -run ^$ -memprofile mem00.pprof
 
 ```
 go tool pprof -alloc_space mem00.pprof
+```
+
+## Compare benchmarks
+
+```
+benchcmp benchresults00m.txt benchresults01m.txt
 ```
