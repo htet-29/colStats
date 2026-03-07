@@ -35,3 +35,13 @@ go tool pprof -alloc_space mem00.pprof
 ```
 benchcmp benchresults00m.txt benchresults01m.txt
 ```
+
+## Tracing
+
+```
+go test -bench . -benchtime=10x -run ^$ -trace trace01.out
+```
+
+```
+go tool trace trace01.out
+```
