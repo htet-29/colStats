@@ -1,12 +1,14 @@
 package main
 
 import (
+	"context"
 	"flag"
 	"fmt"
 	"io"
 	"os"
 	"runtime"
-	"sync"
+
+	"golang.org/x/sync/errgroup"
 )
 
 func main() {
@@ -41,67 +43,70 @@ func run(filenames []string, op string, column int, out io.Writer) error {
 		return fmt.Errorf("%w: %s", ErrInvalidOperation, op)
 	}
 
-	consolidate := make([]float64, 0)
+	// Initialize the group and a context that cancels on first error
+	g, ctx := errgroup.WithContext(context.Background())
 
-	// Create the channel to receive results or errors of operations
-	resCh := make(chan []float64)
-	errCh := make(chan error)
-	doneCh := make(chan struct{})
 	filesCh := make(chan string)
+	resCh := make(chan []float64)
 
-	wg := sync.WaitGroup{}
-
-	// Loop through all files sending them through the channel
-	// so each one will be processed when a worker is available
-	go func() {
+	// 1. Producer: Send filenames to workers
+	g.Go(func() error {
 		defer close(filesCh)
 		for _, fname := range filenames {
-			filesCh <- fname
+			select {
+			case filesCh <- fname:
+			case <-ctx.Done():
+				return ctx.Err()
+			}
 		}
-	}()
+		return nil
+	})
 
+	// 2. Workers: Process files concurrently
 	for i := 0; i < runtime.NumCPU(); i++ {
-		wg.Add(1)
-		go func() {
-			defer wg.Done()
-
+		g.Go(func() error {
 			for fname := range filesCh {
-				// Open the file for reading
 				f, err := os.Open(fname)
 				if err != nil {
-					errCh <- fmt.Errorf("cannot open file: %w", err)
-					return
+					return fmt.Errorf("cannot open file: %w", err)
 				}
 
-				// Parse the CSV into a slice of float64 numbers
 				data, err := csv2float(f, column)
+				f.Close() // Close immediately to avoid descriptor leaks
+
 				if err != nil {
-					errCh <- err
+					return err
 				}
 
-				if err := f.Close(); err != nil {
-					errCh <- err
+				select {
+				case resCh <- data:
+				case <-ctx.Done():
+					return ctx.Err()
 				}
-
-				resCh <- data
 			}
-		}()
+			return nil
+		})
 	}
 
+	// 3. Consumer: Consolidate results in a background goroutine
+	consolidate := make([]float64, 0)
+	doneConsolidating := make(chan struct{})
 	go func() {
-		wg.Wait()
-		close(doneCh)
+		for data := range resCh {
+			consolidate = append(consolidate, data...)
+		}
+		close(doneConsolidating)
 	}()
 
-	for {
-		select {
-		case err := <-errCh:
-			return err
-		case data := <-resCh:
-			consolidate = append(consolidate, data...)
-		case <-doneCh:
-			_, err := fmt.Fprintln(out, opFunc(consolidate))
-			return err
-		}
+	// 4. Wait for all workers/producers to finish
+	err := g.Wait()
+	close(resCh) // Closing triggers the consumer to finish
+	<-doneConsolidating
+
+	if err != nil {
+		return err
 	}
+
+	_, err = fmt.Fprintln(out, opFunc(consolidate))
+	return err
 }
