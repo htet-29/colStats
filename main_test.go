@@ -91,3 +91,31 @@ func BenchmarkRun(b *testing.B) {
 		}
 	}
 }
+
+func BenchmarkMin(b *testing.B) {
+	filenames, err := filepath.Glob("./testdata/benchmark/*.csv")
+	if err != nil {
+		b.Fatal(err)
+	}
+	// b.ResetTimer()
+
+	for b.Loop() {
+		if err := run(filenames, "min", 2, io.Discard); err != nil {
+			b.Error(err)
+		}
+	}
+}
+
+func BenchmarkMax(b *testing.B) {
+	filenames, err := filepath.Glob("./testdata/benchmark/*.csv")
+	if err != nil {
+		b.Fatal(err)
+	}
+	// b.ResetTimer()
+
+	for b.Loop() {
+		if err := run(filenames, "max", 2, io.Discard); err != nil {
+			b.Error(err)
+		}
+	}
+}

@@ -28,6 +28,12 @@ func TestOperations(t *testing.T) {
 		{
 			"Avg", avg, []float64{37.5, 6.609769230769231, -15, 72.666666666666666},
 		},
+		{
+			"Min", min, []float64{10, 2.2, -20, 37},
+		},
+		{
+			"Max", max, []float64{100, 12.287, -10, 129},
+		},
 	}
 
 	for _, tc := range testCases {
